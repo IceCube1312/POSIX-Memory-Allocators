@@ -4,7 +4,12 @@ long page_size=0;
 NODE* freelisthead=NULL; //initialing stuff as 0 and NULL because global varibales should be constant at compile time
 
 void testing(){
-	printf("Works\n");
+	printf("---------\n");
+	NODE* temp=freelisthead;
+	while(temp!=NULL){
+		fprintf(stdout,"size : %i\nMagicBytes: %X\n",temp->size,temp->MAGIC_BYTES);
+		temp=temp->fd;
+	}
 	return;
 }
 
@@ -139,4 +144,38 @@ void* real_malloc(size_t size){
 	}
 	void* return_pointer=(NODE*)return_block+1;
 	return return_pointer;
+}
+
+void coalesce(NODE* header){
+	NODE* node_to_coalesce=NULL;
+	if(header->bk!=NULL && (void*)((char*)header->bk+sizeof(NODE)+header->bk->size) ==(void*)header){
+		header->bk->size+=sizeof(NODE)+header->size;
+		header->bk->fd=header->fd;
+		if(header->fd!=NULL) header->fd->bk=header->bk;
+		header=header->bk;
+	}
+	if(header->fd!=NULL && (void*)((char*)header+header->size+sizeof(NODE)) == (void*)header->fd){
+		header->size+=sizeof(NODE)+header->fd->size;
+		NODE* fd=header->fd;
+		header->fd=header->fd->fd;
+		if(header->fd !=NULL) header->fd->bk=header;
+	}
+}
+
+void real_free(void* pointer){
+	if(pointer==NULL){
+		fprintf(stderr,"ERR: Freeing NULL :(");
+		exit(-4);
+	}
+	NODE* header= (NODE*)pointer-1;
+	if(header->MAGIC_BYTES == 0xDEADDEAD){
+		fprintf(stderr,"ERR: Already Mem Free:(\n");
+		exit(67);
+	}else if(header->MAGIC_BYTES !=0x22222222){
+		fprintf(stderr,"ERR: Invalid Pointer :(\n");
+		exit(99);
+	}
+	header->MAGIC_BYTES=0xDEADDEAD;
+	attach_to_free_list(header);
+	coalesce(header);
 }

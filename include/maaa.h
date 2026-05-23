@@ -22,5 +22,7 @@ NODE* fine_free_mem_block(size_t size);
 void* real_malloc(size_t size);
 NODE* splitting_node(NODE* free_block,size_t size);
 NODE* detach(NODE* free_block);
+void real_free(void* pointer);
+void coalesce(NODE* header);
 
 #endif
