@@ -5,7 +5,7 @@ void* mem_base;
 //seg_list[k] = free blocks of 2^(k+6)
 
 void testing(){
-	printf("----------------------\n");
+	printf("HEAP Status:\n");
 	NODE* temp=NULL;
 	for(int i=0;i<NUM_BUCKET;i++){
 		temp=seg_list[i];
@@ -20,6 +20,7 @@ void testing(){
 		}
 		printf("\n");
 	}
+	printf("\n");
 }
 
 void init_list(){
