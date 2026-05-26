@@ -3,7 +3,6 @@
 
 #include <unistd.h>
 #include <stdio.h>
-#include <fcntl.h>
 #include <stdlib.h>
 #include <sys/types.h>
 #include <stdint.h>
@@ -11,11 +10,13 @@
 #include <sys/mman.h>
 
 #define MIN_SIZE (1 << 6) //bytes for the header plus more
-#define MAX_SIZE (1 << 30) //1 GIGABABY
-#define NUM_BUCKET 25
+#define MAX_SIZE ((size_t)1 << 32) //4 GIGABABY
+#define MIN_POWER_2 6
+#define MAX_POWER_2 32
+#define NUM_BUCKET 32-6+1
 
 typedef struct node{
-	int size;
+	size_t size;
 	int MAGIC_BYTES; //0xDEADDEAD for free and 0x22222222 for inuse
 	struct node* fd;
 	struct node* bk;

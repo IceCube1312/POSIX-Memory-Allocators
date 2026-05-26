@@ -1,14 +1,13 @@
 #include "../include/buddy.h"
+#include "../include/tests.h"
 
 void main(int argc, char** argv){
 	init_list();
+	run_stress_test_allocating();
 	testing();
-	int* x=real_malloc(sizeof(int));
-	*x=6;
+	run_stress_test_fragmenting();
+	run_stress_test_reallocating();
+	run_stress_test_freeing();
 	testing();
-	char* y=real_malloc(sizeof(char)*667);
-	testing();
-	real_free(x);
-	testing();
-	printf("%i\n",seg_list_index(41));
+	printf("*NOTE* DEADDEAD Refers to free memory\n");
 }

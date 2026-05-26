@@ -5,7 +5,7 @@ void* mem_base;
 //seg_list[k] = free blocks of 2^(k+6)
 
 void testing(){
-	printf("----------------------\n");
+	printf("Heap Seg List State-\n");
 	NODE* temp=NULL;
 	for(int i=0;i<NUM_BUCKET;i++){
 		temp=seg_list[i];
@@ -13,13 +13,14 @@ void testing(){
 			printf("NULL ");
 		}else{
 			while(temp!=NULL){
-				printf("%i ",temp->size);
+				printf("%u ",temp->size);
 				printf("%X ",temp->MAGIC_BYTES);
 				temp=temp->fd;
 			}
 		}
 		printf("\n");
 	}
+	printf("\n");
 }
 
 void init_list(){
@@ -27,13 +28,17 @@ void init_list(){
 		seg_list[i]=NULL;
 	}
 	seg_list[NUM_BUCKET-1]=mmap(NULL,MAX_SIZE,PROT_EXEC|PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS|MAP_NORESERVE,-1,0); 
+	
 	//initializing 1 gigabyte of memory with the no reserve thingi which updates the page table of this mapping but only mapps the memory when we access it. Therefore we get less wastage of mem while having a big enough pool to allocate memory from.
+	
 	if(seg_list[NUM_BUCKET-1]==MAP_FAILED){
 		fprintf(stderr,"ERR: MMAP DIDNT WORK :(\n");
 		exit(-1);
 	}
+	
 	NODE* header=seg_list[NUM_BUCKET-1];
 	mem_base=header;
+	
 	header->fd=NULL;
 	header->bk=NULL;
 	header->size=MAX_SIZE-sizeof(NODE);
@@ -42,10 +47,16 @@ void init_list(){
 
 //using __builtin_clz to get the leading zeros to calc the log of number in On time
 int seg_list_index(size_t size){
-	int true_size=size+sizeof(NODE);
+	if(size>=MAX_SIZE){
+		fprintf(stderr,"ERR: Nah mem too big fam cant do :(\n");
+		return(-9);
+	}
+
+	size_t true_size=size+sizeof(NODE);
 	int zero_before=__builtin_clzll(true_size-1); //true size -1 to account for perfect power of 2 cases
 	int length=64-zero_before;
-	int index=length-6;
+	int index=length-MIN_POWER_2;
+	
 	if(index<=0){
 		return 0;
 	}else{
@@ -81,8 +92,10 @@ void detach_list(NODE**head ,NODE* to_be_detached){
 	if(to_be_detached==(*head)){
 		(*head)=(*head)->fd;
 	}
+	
 	if(to_be_detached->bk!=NULL) to_be_detached->bk->fd=to_be_detached->fd;
 	if(to_be_detached->fd!=NULL) to_be_detached->fd->bk=to_be_detached->bk;
+	
 	to_be_detached->fd=NULL;
 	to_be_detached->bk=NULL;
 }
@@ -123,6 +136,9 @@ void split_to_fill(int indx){
 
 void* real_malloc(size_t size){
 	int segindx=seg_list_index(size);
+	if(segindx==-9){
+		return NULL;
+	}
 	void* returnpointer=NULL;
 	NODE* c_header=NULL;
 	//if mem block exists for this size, returning the payload pointer to it
@@ -144,13 +160,17 @@ void* real_malloc(size_t size){
 
 void coalesce_if_possible(int index){
 	NODE* block=seg_list[index];
+
+	if(block->size+sizeof(NODE)>=MAX_SIZE){
+		return;
+	}
 	//subtracting meme base because the xor opertions only work when the memory is at 0 offset from 0.
 	//We add the mem base offest again after the calc
 	NODE* buddy=(NODE*)((char*)mem_base+ ((long unsigned int)((char*)block-(char*)mem_base) ^ (block->size + sizeof(NODE))));
 	int indxA=seg_list_index(block->size);
 	int indxB=seg_list_index(buddy->size);
 	NODE* temp=NULL;
-	while(buddy->size < (1 << 29) && buddy->MAGIC_BYTES==0xDEADDEAD && buddy->size==block->size){
+	while(block->size < ((size_t)1 << (MAX_POWER_2-1)) && buddy->MAGIC_BYTES==0xDEADDEAD && buddy->size==block->size){
 		if(buddy < block){ //just so we can havE blok node at the start so we can add buddy to that
 			temp = block;
 			block = buddy;
@@ -159,8 +179,10 @@ void coalesce_if_possible(int index){
 		detach_list(&seg_list[indxA],block);
 		detach_list(&seg_list[indxB],buddy);
 		block->size=block->size+sizeof(NODE)+buddy->size;
-		printf("%i\n%i\n",block->size,seg_list_index(block->size));
 		attach_list(&(seg_list[seg_list_index(block->size)]),block);
+		if(block->size+sizeof(NODE)>=MAX_SIZE){
+			break;
+		}
 		buddy=(NODE*)((char*)mem_base+ ((long unsigned int)((char*)block-(char*)mem_base) ^ (block->size + sizeof(NODE))));
 	        indxA=seg_list_index(block->size);
 	        indxB=seg_list_index(buddy->size);
